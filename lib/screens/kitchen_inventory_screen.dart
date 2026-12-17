@@ -62,6 +62,67 @@ class _KitchenInventoryScreenState
 
   final String collectionName = 'ingredients';
 
+  String selectedFilter = 'All';
+
+  String getIngredientEmoji(String name) {
+    final item = name.toLowerCase();
+    if (item.contains('carrot')) return '🥕';
+    if (item.contains('apple')) return '🍎';
+    if (item.contains('potato')) return '🥔';
+    if (item.contains('tomato')) return '🍅';
+    if (item.contains('banana')) return '🍌';
+    if (item.contains('milk')) return '🥛';
+    if (item.contains('egg')) return '🥚';
+    if (item.contains('chicken')) return '🍗';
+    if (item.contains('lettuce') || item.contains('spinach')) return '🥬';
+    if (item.contains('cheese')) return '🧀';
+    if (item.contains('rice')) return '🍚';
+    if (item.contains('bread')) return '🍞';
+    return '🥗';
+  }
+
+  String getExpiryText(String expiryDate) {
+    if (expiryDate.trim().isEmpty) return 'Expiry date not set';
+
+    DateTime? parsedDate = DateTime.tryParse(expiryDate.trim());
+
+    if (parsedDate == null) {
+      final parts = expiryDate.trim().split('/');
+      if (parts.length == 3) {
+        final day = int.tryParse(parts[0]);
+        final month = int.tryParse(parts[1]);
+        final year = int.tryParse(parts[2]);
+        if (day != null && month != null && year != null) {
+          parsedDate = DateTime.tryParse(
+            '${year.toString().padLeft(4, '0')}-'
+                '${month.toString().padLeft(2, '0')}-'
+                '${day.toString().padLeft(2, '0')}',
+          );
+        }
+      }
+    }
+
+    if (parsedDate == null) return 'Expiry: $expiryDate';
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final expiry = DateTime(parsedDate.year, parsedDate.month, parsedDate.day);
+    final daysLeft = expiry.difference(today).inDays;
+
+    if (daysLeft < 0) return 'Expired';
+    if (daysLeft == 0) return 'Expires today';
+    if (daysLeft == 1) return 'Expires tomorrow';
+    return 'Expires in $daysLeft days';
+  }
+
+  bool matchesFilter(Ingredient ingredient) {
+    if (selectedFilter == 'All') return true;
+    if (selectedFilter == 'Others') {
+      return !['Vegetables', 'Fruits'].contains(ingredient.category);
+    }
+    return ingredient.category.toLowerCase() == selectedFilter.toLowerCase();
+  }
+
   // Add or edit ingredient.
   Future<void> showIngredientDialog({Ingredient? ingredient}) async {
     final result = await showDialog<Ingredient>(
@@ -216,97 +277,93 @@ class _KitchenInventoryScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.warmCream,
-
-      // App bar.
       appBar: AppBar(
         backgroundColor: AppTheme.deepForest,
         foregroundColor: Colors.white,
+        elevation: 0,
         title: const Text(
           'Kitchen Inventory',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: firestoreService.getRecords(collectionName),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Text(
+                'Unable to load ingredients.\n${snapshot.error}',
+                textAlign: TextAlign.center,
+              ),
+            );
+          }
 
-      // Main content.
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: firestoreService.getRecords(collectionName),
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return Center(
-                child: Text(
-                  'Unable to load ingredients.\n${snapshot.error}',
-                  textAlign: TextAlign.center,
-                ),
-              );
-            }
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
 
-            if (snapshot.connectionState == ConnectionState.waiting &&
-                !snapshot.hasData) {
-              return const Center(
-                child: CircularProgressIndicator(),
-              );
-            }
+          final documents = snapshot.data?.docs ?? [];
+          final allIngredients = documents.map((document) {
+            return Ingredient.fromMap(document.id, document.data());
+          }).toList();
 
-            final documents = snapshot.data?.docs ?? [];
+          final filteredIngredients =
+          allIngredients.where(matchesFilter).toList();
 
-            final ingredients = documents.map((document) {
-              return Ingredient.fromMap(
-                document.id,
-                document.data(),
-              );
-            }).toList();
-
-            return Column(
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
                   'Manage Your Kitchen',
                   style: TextStyle(
-                    fontSize: 24,
+                    fontSize: 22,
                     fontWeight: FontWeight.bold,
                     color: AppTheme.deepForest,
                   ),
                 ),
-
-                const SizedBox(height: 6),
-
+                const SizedBox(height: 5),
                 const Text(
                   'Keep track of your ingredients and expiry dates.',
-                  style: TextStyle(
-                    color: Colors.black54,
-                  ),
+                  style: TextStyle(fontSize: 13, color: Colors.black54),
                 ),
+                const SizedBox(height: 18),
 
-                const SizedBox(height: 20),
-
-                // Inventory summary.
+                // Total ingredient summary.
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 15,
+                  ),
                   decoration: BoxDecoration(
                     color: AppTheme.softSage,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(17),
                   ),
                   child: Row(
                     children: [
                       const Icon(
                         Icons.kitchen,
-                        size: 35,
+                        size: 30,
                         color: AppTheme.botanicalGreen,
                       ),
                       const SizedBox(width: 15),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Total Ingredients'),
+                          const Text(
+                            'Total Ingredients',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.deepForest,
+                            ),
+                          ),
                           Text(
-                            '${ingredients.length}',
+                            '${allIngredients.length}',
                             style: const TextStyle(
-                              fontSize: 25,
+                              fontSize: 23,
                               fontWeight: FontWeight.bold,
                               color: AppTheme.deepForest,
                             ),
@@ -316,86 +373,147 @@ class _KitchenInventoryScreenState
                     ],
                   ),
                 ),
+                const SizedBox(height: 17),
 
-                const SizedBox(height: 25),
-
-                const Text(
-                  'Your Ingredients',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.deepForest,
+                // Category filters.
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: ['All', 'Vegetables', 'Fruits', 'Others']
+                        .map((filter) {
+                      final isSelected = selectedFilter == filter;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 7),
+                        child: ChoiceChip(
+                          label: Text(filter),
+                          selected: isSelected,
+                          onSelected: (selected) {
+                            setState(() {
+                              selectedFilter = filter;
+                            });
+                          },
+                          selectedColor: AppTheme.botanicalGreen,
+                          backgroundColor: const Color(0xFFFFFBF3),
+                          labelStyle: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: isSelected
+                                ? Colors.white
+                                : AppTheme.deepForest,
+                          ),
+                          side: BorderSide(
+                            color: isSelected
+                                ? AppTheme.botanicalGreen
+                                : AppTheme.naturalBeige,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          showCheckmark: false,
+                        ),
+                      );
+                    }).toList(),
                   ),
                 ),
-
                 const SizedBox(height: 12),
 
-                // Ingredient list.
+                // Ingredient cards.
                 Expanded(
-                  child: ingredients.isEmpty
-                      ? const Center(
+                  child: filteredIngredients.isEmpty
+                      ? Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.kitchen_outlined,
-                          size: 60,
+                          size: 55,
                           color: AppTheme.botanicalGreen,
                         ),
-                        SizedBox(height: 12),
+                        const SizedBox(height: 10),
                         Text(
-                          'No ingredients added yet.',
-                          style: TextStyle(
+                          allIngredients.isEmpty
+                              ? 'No ingredients added yet.'
+                              : 'No ingredients in this category.',
+                          style: const TextStyle(
+                            fontSize: 14,
                             color: Colors.black54,
-                            fontSize: 15,
                           ),
                         ),
-                        SizedBox(height: 5),
-                        Text(
-                          'Tap + to add your first ingredient.',
+                        const SizedBox(height: 5),
+                        const Text(
+                          'Tap + to add an ingredient.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.black45,
+                          ),
                         ),
                       ],
                     ),
                   )
                       : ListView.builder(
-                    itemCount: ingredients.length,
+                    padding: const EdgeInsets.only(bottom: 75),
+                    itemCount: filteredIngredients.length,
                     itemBuilder: (context, index) {
-                      final ingredient = ingredients[index];
+                      final ingredient = filteredIngredients[index];
 
-                      return Card(
-                        color: Colors.white,
-                        margin: const EdgeInsets.only(
-                          bottom: 12,
-                        ),
-                        shape: RoundedRectangleBorder(
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 9),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFEFA),
                           borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: AppTheme.naturalBeige.withValues(
+                              alpha: 0.55,
+                            ),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.035),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
                         ),
                         child: ListTile(
-                          contentPadding:
-                          const EdgeInsets.symmetric(
-                            horizontal: 15,
-                            vertical: 8,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 3,
                           ),
-                          leading: CircleAvatar(
-                            backgroundColor: AppTheme.softSage,
-                            child: const Icon(
-                              Icons.eco_outlined,
-                              color: AppTheme.botanicalGreen,
+                          leading: Container(
+                            width: 43,
+                            height: 43,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AppTheme.softSage,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Text(
+                              getIngredientEmoji(ingredient.name),
+                              style: const TextStyle(fontSize: 25),
                             ),
                           ),
                           title: Text(
                             ingredient.name,
                             style: const TextStyle(
+                              fontSize: 13,
                               fontWeight: FontWeight.bold,
                               color: AppTheme.deepForest,
                             ),
                           ),
-                          subtitle: Text(
-                            '${ingredient.quantity} • ${ingredient.category}',
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Text(
+                              '${ingredient.quantity}  •  '
+                                  '${getExpiryText(ingredient.expiryDate)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Colors.black54,
+                              ),
+                            ),
                           ),
-                          onTap: () {
-                            viewIngredient(ingredient);
-                          },
+                          onTap: () => viewIngredient(ingredient),
                           trailing: PopupMenuButton<String>(
                             onSelected: (value) {
                               if (value == 'view') {
@@ -429,18 +547,19 @@ class _KitchenInventoryScreenState
                   ),
                 ),
               ],
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
-
-      // Add ingredient button.
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => showIngredientDialog(),
         backgroundColor: AppTheme.deepForest,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
-        label: const Text('Add Ingredient'),
+        label: const Text(
+          'Add Ingredient',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
       ),
     );
   }
