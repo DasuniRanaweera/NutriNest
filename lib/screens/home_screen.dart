@@ -9,6 +9,7 @@ import 'meal_planner_screen.dart';
 import 'recipe_library_screen.dart';
 import 'kitchen_inventory_screen.dart';
 import 'shopping_list_screen.dart';
+import 'profile_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -53,7 +54,17 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  // Displays a message for screens not connected yet.
+  // Opens Profile.
+  Future<void> openProfile(BuildContext context) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ProfileScreen(),
+      ),
+    );
+  }
+
+  // Displays a message for sections not connected yet.
   void showComingSoon(BuildContext context, String section) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -64,7 +75,8 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final selectedIndex = context.watch<AppProvider>().selectedIndex;
+    final selectedIndex =
+        context.watch<AppProvider>().selectedIndex;
 
     return Scaffold(
       backgroundColor: AppTheme.warmCream,
@@ -129,7 +141,7 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 15),
 
-            // First row of clickable summary cards.
+            // First row of summary cards.
             Row(
               children: [
                 Expanded(
@@ -154,7 +166,7 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            // Second row of clickable summary cards.
+            // Second row of summary cards.
             Row(
               children: [
                 Expanded(
@@ -190,7 +202,7 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 15),
 
-            // Clickable Breakfast card.
+            // Breakfast card.
             mealCard(
               'Breakfast',
               'Healthy vegetable sandwich',
@@ -200,7 +212,7 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            // Clickable Lunch card.
+            // Lunch card.
             mealCard(
               'Lunch',
               'Rice and vegetable curry',
@@ -210,7 +222,7 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            // Clickable Dinner card.
+            // Dinner card.
             mealCard(
               'Dinner',
               'Fresh vegetable salad',
@@ -280,7 +292,7 @@ class HomeScreen extends StatelessWidget {
         ),
       ),
 
-      // Bottom navigation connected to Provider.
+      // Bottom navigation.
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed,
         selectedItemColor: AppTheme.botanicalGreen,
@@ -300,7 +312,7 @@ class HomeScreen extends StatelessWidget {
           } else if (index == 3) {
             await openKitchenInventory(context);
           } else if (index == 4) {
-            showComingSoon(context, 'Profile');
+            await openProfile(context);
           }
 
           if (context.mounted) {
@@ -334,7 +346,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  // Clickable dashboard summary card.
+  // Reusable clickable summary card.
   Widget summaryCard(
       String title,
       String count,
@@ -381,7 +393,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  // Clickable Today's Meals card.
+  // Reusable clickable meal card.
   Widget mealCard(
       String title,
       String description,
@@ -406,9 +418,7 @@ class HomeScreen extends StatelessWidget {
                   color: AppTheme.botanicalGreen,
                 ),
               ),
-
               const SizedBox(width: 14),
-
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -432,7 +442,6 @@ class HomeScreen extends StatelessWidget {
                   ],
                 ),
               ),
-
               const Icon(
                 Icons.arrow_forward_ios,
                 size: 16,
