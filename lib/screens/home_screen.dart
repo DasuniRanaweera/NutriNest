@@ -1,17 +1,21 @@
 
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
+
 import 'meal_planner_screen.dart';
 import 'recipe_library_screen.dart';
 import 'kitchen_inventory_screen.dart';
+import 'shopping_list_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   // Opens the Meal Planner.
-  void openMealPlanner(BuildContext context) {
-    Navigator.push(
+  Future<void> openMealPlanner(BuildContext context) async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => const MealPlannerScreen(),
@@ -20,8 +24,8 @@ class HomeScreen extends StatelessWidget {
   }
 
   // Opens the Recipe Library.
-  void openRecipes(BuildContext context) {
-    Navigator.push(
+  Future<void> openRecipes(BuildContext context) async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => const RecipeLibraryScreen(),
@@ -30,11 +34,21 @@ class HomeScreen extends StatelessWidget {
   }
 
   // Opens Kitchen Inventory.
-  void openKitchenInventory(BuildContext context) {
-    Navigator.push(
+  Future<void> openKitchenInventory(BuildContext context) async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => const KitchenInventoryScreen(),
+      ),
+    );
+  }
+
+  // Opens Shopping List.
+  Future<void> openShoppingList(BuildContext context) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ShoppingListScreen(),
       ),
     );
   }
@@ -50,6 +64,8 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final selectedIndex = context.watch<AppProvider>().selectedIndex;
+
     return Scaffold(
       backgroundColor: AppTheme.warmCream,
 
@@ -113,7 +129,7 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 15),
 
-            // First row of summary cards.
+            // First row of clickable summary cards.
             Row(
               children: [
                 Expanded(
@@ -121,6 +137,7 @@ class HomeScreen extends StatelessWidget {
                     'Meal Plans',
                     '3',
                     Icons.calendar_month,
+                    onTap: () => openMealPlanner(context),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -129,6 +146,7 @@ class HomeScreen extends StatelessWidget {
                     'Recipes',
                     '12',
                     Icons.menu_book,
+                    onTap: () => openRecipes(context),
                   ),
                 ),
               ],
@@ -136,7 +154,7 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            // Second row of summary cards.
+            // Second row of clickable summary cards.
             Row(
               children: [
                 Expanded(
@@ -144,6 +162,7 @@ class HomeScreen extends StatelessWidget {
                     'Ingredients',
                     '8',
                     Icons.kitchen,
+                    onTap: () => openKitchenInventory(context),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -152,6 +171,7 @@ class HomeScreen extends StatelessWidget {
                     'Shopping List',
                     '5',
                     Icons.shopping_cart_outlined,
+                    onTap: () => openShoppingList(context),
                   ),
                 ),
               ],
@@ -170,29 +190,32 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 15),
 
-            // Breakfast card.
+            // Clickable Breakfast card.
             mealCard(
               'Breakfast',
               'Healthy vegetable sandwich',
               Icons.breakfast_dining,
+              onTap: () => openMealPlanner(context),
             ),
 
             const SizedBox(height: 12),
 
-            // Lunch card.
+            // Clickable Lunch card.
             mealCard(
               'Lunch',
               'Rice and vegetable curry',
               Icons.lunch_dining,
+              onTap: () => openMealPlanner(context),
             ),
 
             const SizedBox(height: 12),
 
-            // Dinner card.
+            // Clickable Dinner card.
             mealCard(
               'Dinner',
               'Fresh vegetable salad',
               Icons.dinner_dining,
+              onTap: () => openMealPlanner(context),
             ),
 
             const SizedBox(height: 28),
@@ -230,13 +253,13 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            // Shopping List button.
+            // Manage Shopping List button.
             SizedBox(
               width: double.infinity,
               height: 52,
               child: OutlinedButton.icon(
                 onPressed: () {
-                  showComingSoon(context, 'Shopping List');
+                  openShoppingList(context);
                 },
                 icon: const Icon(Icons.add_shopping_cart),
                 label: const Text('Manage Shopping List'),
@@ -257,29 +280,31 @@ class HomeScreen extends StatelessWidget {
         ),
       ),
 
-      // Bottom navigation.
+      // Bottom navigation connected to Provider.
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed,
         selectedItemColor: AppTheme.botanicalGreen,
         unselectedItemColor: Colors.grey,
         backgroundColor: Colors.white,
-        currentIndex: 0,
+        currentIndex: selectedIndex,
 
-        onTap: (index) {
-          if (index == 0) {
-            // Already on Home.
-          } else if (index == 1) {
-            // Open Meal Planner.
-            openMealPlanner(context);
+        onTap: (index) async {
+          final appProvider = context.read<AppProvider>();
+
+          appProvider.changeSelectedIndex(index);
+
+          if (index == 1) {
+            await openMealPlanner(context);
           } else if (index == 2) {
-            // Open Recipe Library.
-            openRecipes(context);
+            await openRecipes(context);
           } else if (index == 3) {
-            // Open Kitchen Inventory.
-            openKitchenInventory(context);
+            await openKitchenInventory(context);
           } else if (index == 4) {
-            // Profile is not connected yet.
             showComingSoon(context, 'Profile');
+          }
+
+          if (context.mounted) {
+            appProvider.changeSelectedIndex(0);
           }
         },
 
@@ -309,108 +334,113 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  // Dashboard summary card.
+  // Clickable dashboard summary card.
   Widget summaryCard(
       String title,
       String count,
-      IconData icon,
-      ) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.softSage,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            icon,
-            size: 28,
-            color: AppTheme.botanicalGreen,
-          ),
-
-          const SizedBox(height: 12),
-
-          Text(
-            count,
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.deepForest,
+      IconData icon, {
+        required VoidCallback onTap,
+      }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppTheme.softSage,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              icon,
+              size: 28,
+              color: AppTheme.botanicalGreen,
             ),
-          ),
-
-          const SizedBox(height: 4),
-
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 13,
-              color: AppTheme.deepForest,
+            const SizedBox(height: 12),
+            Text(
+              count,
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.deepForest,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 4),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppTheme.deepForest,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  // Today's meal card.
+  // Clickable Today's Meals card.
   Widget mealCard(
       String title,
       String description,
-      IconData icon,
-      ) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.white,
+      IconData icon, {
+        required VoidCallback onTap,
+      }) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(15),
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(15),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: AppTheme.softSage,
-            child: Icon(
-              icon,
-              color: AppTheme.botanicalGreen,
-            ),
-          ),
-
-          const SizedBox(width: 14),
-
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: AppTheme.deepForest,
-                  ),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(15),
+          child: Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: AppTheme.softSage,
+                child: Icon(
+                  icon,
+                  color: AppTheme.botanicalGreen,
                 ),
+              ),
 
-                const SizedBox(height: 4),
+              const SizedBox(width: 14),
 
-                Text(
-                  description,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Colors.black54,
-                  ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: AppTheme.deepForest,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      description,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Colors.black54,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
 
-          const Icon(
-            Icons.arrow_forward_ios,
-            size: 16,
-            color: AppTheme.botanicalGreen,
+              const Icon(
+                Icons.arrow_forward_ios,
+                size: 16,
+                color: AppTheme.botanicalGreen,
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
