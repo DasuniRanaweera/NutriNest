@@ -26,8 +26,9 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
     String? documentId,
     Map<String, dynamic>? item,
   }) {
-    _nameController.text = item?['name'] ?? '';
-    _quantityController.text = item?['quantity'] ?? '';
+    _nameController.text = item?['name']?.toString() ?? '';
+    _quantityController.text =
+        item?['quantity']?.toString() ?? '';
 
     showDialog(
       context: context,
@@ -192,11 +193,14 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.warmCream,
+
       appBar: AppBar(
         title: const Text('Shopping List'),
         backgroundColor: AppTheme.deepForest,
         foregroundColor: Colors.white,
+        elevation: 0,
       ),
+
       body: StreamBuilder(
         stream: _firestoreService.getRecords('shoppingItems'),
         builder: (context, snapshot) {
@@ -209,99 +213,286 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
             return const Center(
-              child: CircularProgressIndicator(),
+              child: CircularProgressIndicator(
+                color: AppTheme.botanicalGreen,
+              ),
             );
           }
 
           final documents = snapshot.data?.docs ?? [];
 
-          if (documents.isEmpty) {
-            return const Center(
-              child: Text(
-                'Your shopping list is empty.\nAdd your first item!',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  color: AppTheme.deepForest,
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Page heading and description.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 15),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Manage Your Shopping',
+                      style: TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.deepForest,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Keep track of the items you need to buy.',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.black54,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            );
-          }
 
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: documents.length,
-            itemBuilder: (context, index) {
-              final document = documents[index];
-              final item = document.data();
-
-              final String name = item['name'] ?? '';
-              final String quantity = item['quantity'] ?? '';
-              final bool isPurchased = item['isPurchased'] ?? false;
-
-              return Card(
-                color: Colors.white,
-                margin: const EdgeInsets.only(bottom: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: ListTile(
-                  leading: Checkbox(
-                    value: isPurchased,
-                    activeColor: AppTheme.botanicalGreen,
-                    onChanged: (_) {
-                      togglePurchased(
-                        document.id,
-                        isPurchased,
-                      );
-                    },
+              // Shopping summary panel.
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: AppTheme.softSage,
+                    borderRadius: BorderRadius.circular(15),
                   ),
-                  title: Text(
-                    name,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.deepForest,
-                      decoration: isPurchased
-                          ? TextDecoration.lineThrough
-                          : TextDecoration.none,
-                    ),
-                  ),
-                  subtitle: Text('Quantity: $quantity'),
-                  trailing: PopupMenuButton<String>(
-                    onSelected: (value) {
-                      if (value == 'edit') {
-                        showItemDialog(
-                          documentId: document.id,
-                          item: item,
-                        );
-                      } else if (value == 'delete') {
-                        deleteItem(document.id);
-                      }
-                    },
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(
-                        value: 'edit',
-                        child: Text('Edit'),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.shopping_basket_outlined,
+                          size: 28,
+                          color: AppTheme.botanicalGreen,
+                        ),
                       ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: Text('Delete'),
+                      const SizedBox(width: 15),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Total Shopping Items',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.deepForest,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${documents.length}',
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.deepForest,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-              );
-            },
+              ),
+
+              const SizedBox(height: 25),
+
+              // Shopping items heading.
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20),
+                child: Text(
+                  'Your Shopping Items',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.deepForest,
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              // Display shopping items or empty state.
+              Expanded(
+                child: documents.isEmpty
+                    ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(25),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(25),
+                          decoration: const BoxDecoration(
+                            color: AppTheme.softSage,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.shopping_basket_outlined,
+                            size: 55,
+                            color: AppTheme.botanicalGreen,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Your Shopping List is Empty',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.deepForest,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Add your shopping items and keep '
+                              'everything organised in one place.',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.black54,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 15),
+                        TextButton.icon(
+                          onPressed: () {
+                            showItemDialog();
+                          },
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add Your First Item'),
+                          style: TextButton.styleFrom(
+                            foregroundColor:
+                            AppTheme.botanicalGreen,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+                    : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(
+                    20,
+                    0,
+                    20,
+                    20,
+                  ),
+                  itemCount: documents.length,
+                  itemBuilder: (context, index) {
+                    final document = documents[index];
+                    final item = document.data();
+
+                    final String name =
+                        item['name']?.toString() ?? '';
+
+                    final String quantity =
+                        item['quantity']?.toString() ?? '';
+
+                    final bool isPurchased =
+                        item['isPurchased'] == true;
+
+                    return Card(
+                      color: Colors.white,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      elevation: 1,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: ListTile(
+                        contentPadding:
+                        const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        leading: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppTheme.softSage,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.shopping_bag_outlined,
+                            color: AppTheme.botanicalGreen,
+                          ),
+                        ),
+                        title: Text(
+                          name,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.deepForest,
+                            decoration: isPurchased
+                                ? TextDecoration.lineThrough
+                                : TextDecoration.none,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'Quantity: $quantity',
+                          style: const TextStyle(
+                            color: Colors.black54,
+                          ),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Checkbox(
+                              value: isPurchased,
+                              activeColor:
+                              AppTheme.botanicalGreen,
+                              onChanged: (_) {
+                                togglePurchased(
+                                  document.id,
+                                  isPurchased,
+                                );
+                              },
+                            ),
+                            PopupMenuButton<String>(
+                              onSelected: (value) {
+                                if (value == 'edit') {
+                                  showItemDialog(
+                                    documentId: document.id,
+                                    item: item,
+                                  );
+                                } else if (value == 'delete') {
+                                  deleteItem(document.id);
+                                }
+                              },
+                              itemBuilder: (context) => const [
+                                PopupMenuItem(
+                                  value: 'edit',
+                                  child: Text('Edit'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text('Delete'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
+
+      // Add item button.
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           showItemDialog();
         },
         backgroundColor: AppTheme.deepForest,
         foregroundColor: Colors.white,
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: const Text('Add Item'),
       ),
     );
   }
