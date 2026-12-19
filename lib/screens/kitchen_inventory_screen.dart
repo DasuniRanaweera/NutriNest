@@ -64,6 +64,90 @@ class _KitchenInventoryScreenState
 
   String selectedFilter = 'All';
 
+  // Returns the matching local image for each ingredient.
+  // The file names below match the files currently in your assets folders.
+  String? getIngredientImage(String name) {
+    final item = name.toLowerCase().trim();
+
+    // Fruits: assets/images/ingredients/fruits/
+    if (item.contains('apple')) {
+      return 'assets/images/ingredients/fruits/apple.png';
+    }
+    if (item.contains('avocado')) {
+      return 'assets/images/ingredients/fruits/avocado.png';
+    }
+    if (item.contains('banana')) {
+      return 'assets/images/ingredients/fruits/banana.png';
+    }
+    if (item.contains('grape')) {
+      return 'assets/images/ingredients/fruits/grapes.png';
+    }
+    if (item.contains('mango')) {
+      return 'assets/images/ingredients/fruits/mango.png';
+    }
+    if (item.contains('orange')) {
+      return 'assets/images/ingredients/fruits/orange.png';
+    }
+    if (item.contains('papaya')) {
+      return 'assets/images/ingredients/fruits/papaya.png';
+    }
+    if (item.contains('pineapple')) {
+      return 'assets/images/ingredients/fruits/pineapple.png';
+    }
+    if (item.contains('strawberr')) {
+      return 'assets/images/ingredients/fruits/strawberry.png';
+    }
+    if (item.contains('watermelon')) {
+      return 'assets/images/ingredients/fruits/watermelon.png';
+    }
+
+    // Vegetables: assets/images/ingredients/vegetables/
+    if (item.contains('bean')) {
+      return 'assets/images/ingredients/vegetables/Beans.png';
+    }
+    if (item.contains('carrot')) {
+      return 'assets/images/ingredients/vegetables/Carrot.png';
+    }
+    if (item.contains('leek')) {
+      return 'assets/images/ingredients/vegetables/Leeks.png';
+    }
+    if (item.contains('onion')) {
+      return 'assets/images/ingredients/vegetables/Onions.png';
+    }
+    if (item.contains('potato')) {
+      return 'assets/images/ingredients/vegetables/Potatoes.png';
+    }
+    if (item.contains('pumpkin')) {
+      return 'assets/images/ingredients/vegetables/pumpkin.png';
+    }
+    if (item.contains('tomato')) {
+      return 'assets/images/ingredients/vegetables/Tomatoes .png';
+    }
+
+    // Pantry: assets/images/ingredients/pantry/
+    if (item.contains('curry powder')) {
+      return 'assets/images/ingredients/pantry/Curry Powder .png';
+    }
+    if (item.contains('dhal') ||
+        item.contains('dal') ||
+        item.contains('parippu') ||
+        item.contains('lentil')) {
+      return 'assets/images/ingredients/pantry/Dhal Lentils.png';
+    }
+    if (item.contains('flour')) {
+      return 'assets/images/ingredients/pantry/Flour .png';
+    }
+    if (item.contains('rice')) {
+      return 'assets/images/ingredients/pantry/Rice .png';
+    }
+    if (item.contains('sugar')) {
+      return 'assets/images/ingredients/pantry/Sugar.png';
+    }
+
+    return null;
+  }
+
+  // Keeps an emoji visible when an ingredient does not have an image yet.
   String getIngredientEmoji(String name) {
     final item = name.toLowerCase();
     if (item.contains('carrot')) return '🥕';
@@ -312,14 +396,14 @@ class _KitchenInventoryScreenState
           allIngredients.where(matchesFilter).toList();
 
           return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
                   'Manage Your Kitchen',
                   style: TextStyle(
-                    fontSize: 22,
+                    fontSize: 27,
                     fontWeight: FontWeight.bold,
                     color: AppTheme.deepForest,
                   ),
@@ -327,16 +411,16 @@ class _KitchenInventoryScreenState
                 const SizedBox(height: 5),
                 const Text(
                   'Keep track of your ingredients and expiry dates.',
-                  style: TextStyle(fontSize: 13, color: Colors.black54),
+                  style: TextStyle(fontSize: 17, color: Colors.black87, height: 1.25),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 20),
 
                 // Total ingredient summary.
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 18,
-                    vertical: 15,
+                    vertical: 18,
                   ),
                   decoration: BoxDecoration(
                     color: AppTheme.softSage,
@@ -346,7 +430,7 @@ class _KitchenInventoryScreenState
                     children: [
                       const Icon(
                         Icons.kitchen,
-                        size: 30,
+                        size: 36,
                         color: AppTheme.botanicalGreen,
                       ),
                       const SizedBox(width: 15),
@@ -356,14 +440,15 @@ class _KitchenInventoryScreenState
                           const Text(
                             'Total Ingredients',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
                               color: AppTheme.deepForest,
                             ),
                           ),
                           Text(
                             '${allIngredients.length}',
                             style: const TextStyle(
-                              fontSize: 23,
+                              fontSize: 30,
                               fontWeight: FontWeight.bold,
                               color: AppTheme.deepForest,
                             ),
@@ -373,7 +458,7 @@ class _KitchenInventoryScreenState
                     ],
                   ),
                 ),
-                const SizedBox(height: 17),
+                const SizedBox(height: 20),
 
                 // Category filters.
                 SingleChildScrollView(
@@ -383,7 +468,7 @@ class _KitchenInventoryScreenState
                         .map((filter) {
                       final isSelected = selectedFilter == filter;
                       return Padding(
-                        padding: const EdgeInsets.only(right: 7),
+                        padding: const EdgeInsets.only(right: 9),
                         child: ChoiceChip(
                           label: Text(filter),
                           selected: isSelected,
@@ -395,8 +480,8 @@ class _KitchenInventoryScreenState
                           selectedColor: AppTheme.botanicalGreen,
                           backgroundColor: const Color(0xFFFFFBF3),
                           labelStyle: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
                             color: isSelected
                                 ? Colors.white
                                 : AppTheme.deepForest,
@@ -415,7 +500,7 @@ class _KitchenInventoryScreenState
                     }).toList(),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
 
                 // Ingredient cards.
                 Expanded(
@@ -435,7 +520,7 @@ class _KitchenInventoryScreenState
                               ? 'No ingredients added yet.'
                               : 'No ingredients in this category.',
                           style: const TextStyle(
-                            fontSize: 14,
+                            fontSize: 16,
                             color: Colors.black54,
                           ),
                         ),
@@ -443,7 +528,7 @@ class _KitchenInventoryScreenState
                         const Text(
                           'Tap + to add an ingredient.',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 14,
                             color: Colors.black45,
                           ),
                         ),
@@ -457,10 +542,10 @@ class _KitchenInventoryScreenState
                       final ingredient = filteredIngredients[index];
 
                       return Container(
-                        margin: const EdgeInsets.only(bottom: 9),
+                        margin: const EdgeInsets.only(bottom: 13),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFFFEFA),
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(19),
                           border: Border.all(
                             color: AppTheme.naturalBeige.withValues(
                               alpha: 0.55,
@@ -476,40 +561,67 @@ class _KitchenInventoryScreenState
                         ),
                         child: ListTile(
                           contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 3,
+                            horizontal: 16,
+                            vertical: 14,
                           ),
+                          minVerticalPadding: 12,
+                          minLeadingWidth: 98,
+                          minTileHeight: 126,
                           leading: Container(
-                            width: 43,
-                            height: 43,
+                            width: 88,
+                            height: 88,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: AppTheme.softSage,
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(17),
                             ),
-                            child: Text(
-                              getIngredientEmoji(ingredient.name),
-                              style: const TextStyle(fontSize: 25),
+                            child: Builder(
+                              builder: (context) {
+                                final imagePath =
+                                getIngredientImage(ingredient.name);
+
+                                if (imagePath == null) {
+                                  return Text(
+                                    getIngredientEmoji(ingredient.name),
+                                    style: const TextStyle(fontSize: 40),
+                                  );
+                                }
+
+                                return Image.asset(
+                                  imagePath,
+                                  width: 82,
+                                  height: 82,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return Text(
+                                      getIngredientEmoji(ingredient.name),
+                                      style: const TextStyle(fontSize: 40),
+                                    );
+                                  },
+                                );
+                              },
                             ),
                           ),
                           title: Text(
                             ingredient.name,
                             style: const TextStyle(
-                              fontSize: 13,
+                              fontSize: 21,
                               fontWeight: FontWeight.bold,
                               color: AppTheme.deepForest,
                             ),
                           ),
                           subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 3),
+                            padding: const EdgeInsets.only(top: 6),
                             child: Text(
                               '${ingredient.quantity}  •  '
                                   '${getExpiryText(ingredient.expiryDate)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 10,
-                                color: Colors.black54,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w500,
+                                color: Colors.black87,
+                                height: 1.25,
                               ),
                             ),
                           ),

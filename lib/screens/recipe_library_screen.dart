@@ -1,53 +1,16 @@
 
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../theme/app_theme.dart';
 import '../services/firestore_service.dart';
+import '../models/recipe.dart';
 
 import 'recipe_details_screen.dart';
-
-// Recipe data model.
-class Recipe {
-  String? id;
-  String name;
-  String category;
-  String ingredients;
-  String instructions;
-
-  Recipe({
-    this.id,
-    required this.name,
-    required this.category,
-    required this.ingredients,
-    required this.instructions,
-  });
-
-  // Converts a recipe into a format Firestore can store.
-  Map<String, dynamic> toMap() {
-    return {
-      'name': name,
-      'category': category,
-      'ingredients': ingredients,
-      'instructions': instructions,
-    };
-  }
-
-  // Converts Firestore data into a Recipe object.
-  factory Recipe.fromMap(
-      String id,
-      Map<String, dynamic> data,
-      ) {
-    return Recipe(
-      id: id,
-      name: data['name'] ?? '',
-      category: data['category'] ?? '',
-      ingredients: data['ingredients'] ?? '',
-      instructions: data['instructions'] ?? '',
-    );
-  }
-}
+import 'add_edit_recipe_screen.dart';
 
 class RecipeLibraryScreen extends StatefulWidget {
   const RecipeLibraryScreen({super.key});
@@ -62,9 +25,11 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
 
   final String collectionName = 'recipes';
 
-  // Search and filter controls for the recipe gallery.
-  final TextEditingController searchController = TextEditingController();
+  final TextEditingController searchController =
+  TextEditingController();
+
   String selectedCategory = 'All';
+
   final Set<String> favouriteRecipeIds = {};
 
   @override
@@ -73,7 +38,7 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
     super.dispose();
   }
 
-  // Selects the correct illustration according to the recipe name.
+  // Returns the default image for each recipe.
   String getRecipeImage(String recipeName) {
     switch (recipeName.toLowerCase().trim()) {
       case 'chicken curry with rice':
@@ -99,36 +64,34 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
     }
   }
 
-  // Counts the ingredients entered for a recipe.
+  // Counts the ingredients in a recipe.
   int getIngredientCount(String ingredients) {
     return ingredients
-        .split(RegExp(r'[,\n]'))
+        .split(RegExp(r'[,;\n]'))
         .where((item) => item.trim().isNotEmpty)
         .length;
   }
 
-  // Opens the Add/Edit Recipe dialog.
+  // Opens the Add Recipe or Edit Recipe page.
   Future<void> showRecipeDialog({Recipe? recipe}) async {
-    final result = await showDialog<Recipe>(
-      context: context,
-      builder: (dialogContext) {
-        return RecipeDialog(
-          initialRecipe: recipe,
-        );
-      },
+    final result = await Navigator.push<Recipe>(
+      context,
+      MaterialPageRoute(
+        builder: (context) {
+          return AddEditRecipeScreen(recipe: recipe);
+        },
+      ),
     );
 
     if (!mounted || result == null) return;
 
     try {
       if (recipe == null) {
-        // Adds a new recipe to Firestore.
         await firestoreService.addRecord(
           collectionName,
           result.toMap(),
         );
       } else {
-        // Updates the existing recipe.
         await firestoreService.updateRecord(
           collectionName,
           recipe.id!,
@@ -165,7 +128,13 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
       builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: AppTheme.warmCream,
-          title: const Text('Delete Recipe'),
+          title: const Text(
+            'Delete Recipe',
+            style: TextStyle(
+              color: AppTheme.deepForest,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           content: const Text(
             'Are you sure you want to delete this recipe?',
           ),
@@ -192,6 +161,8 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
 
     if (!mounted || confirm != true) return;
 
+    if (recipe.id == null) return;
+
     try {
       await firestoreService.deleteRecord(
         collectionName,
@@ -199,6 +170,10 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
       );
 
       if (!mounted) return;
+
+      setState(() {
+        favouriteRecipeIds.remove(recipe.id);
+      });
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -216,18 +191,239 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
     }
   }
 
-  // Opens the complete recipe details.
-
-  // Opens the complete recipe details page.
+  // Opens the Recipe Details page.
   void viewRecipe(Recipe recipe) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => RecipeDetailsScreen(
-          name: recipe.name,
-          category: recipe.category,
-          ingredients: recipe.ingredients,
-          instructions: recipe.instructions,
+        builder: (context) {
+          return RecipeDetailsScreen(recipe: recipe);
+        },
+      ),
+    );
+  }
+
+  // Displays the recipe image.
+  Widget buildRecipeImage(Recipe recipe) {
+    final imagePath = recipe.imagePath;
+
+    if (imagePath.isEmpty) {
+      return Image.asset(
+        getRecipeImage(recipe.name),
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          return buildImageFallback();
+        },
+      );
+    }
+
+    if (imagePath.startsWith('assets/')) {
+      return Image.asset(
+        imagePath,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          return buildImageFallback();
+        },
+      );
+    }
+
+    return Image.file(
+      File(imagePath),
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) {
+        return buildImageFallback();
+      },
+    );
+  }
+
+  // Displays a fallback image when an image is unavailable.
+  Widget buildImageFallback() {
+    return Container(
+      color: AppTheme.softSage,
+      child: const Center(
+        child: Icon(
+          Icons.restaurant,
+          size: 45,
+          color: AppTheme.botanicalGreen,
+        ),
+      ),
+    );
+  }
+
+  // Builds one recipe card.
+  Widget buildRecipeCard(Recipe recipe) {
+    final isFavourite = favouriteRecipeIds.contains(recipe.id);
+
+    final ingredientCount =
+    getIngredientCount(recipe.ingredients);
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () => viewRecipe(recipe),
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFBF2),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: AppTheme.naturalBeige.withValues(alpha: 0.55),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.045),
+              blurRadius: 6,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(17),
+                      ),
+                      child: buildRecipeImage(recipe),
+                    ),
+                  ),
+
+                  // Favourite button.
+                  Positioned(
+                    top: 7,
+                    right: 7,
+                    child: Material(
+                      color: Colors.white,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () {
+                          setState(() {
+                            if (isFavourite) {
+                              favouriteRecipeIds.remove(recipe.id);
+                            } else if (recipe.id != null) {
+                              favouriteRecipeIds.add(recipe.id!);
+                            }
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(
+                            isFavourite
+                                ? Icons.favorite
+                                : Icons.favorite_border,
+                            size: 19,
+                            color: isFavourite
+                                ? Colors.red
+                                : AppTheme.deepForest,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Edit and delete menu.
+                  Positioned(
+                    top: 7,
+                    left: 7,
+                    child: Material(
+                      color: Colors.white,
+                      shape: const CircleBorder(),
+                      child: PopupMenuButton<String>(
+                        padding: EdgeInsets.zero,
+                        icon: const Icon(
+                          Icons.more_vert,
+                          color: AppTheme.deepForest,
+                          size: 20,
+                        ),
+                        onSelected: (value) {
+                          if (value == 'edit') {
+                            showRecipeDialog(recipe: recipe);
+                          } else if (value == 'delete') {
+                            deleteRecipe(recipe);
+                          }
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Row(
+                              children: [
+                                Icon(Icons.edit_outlined, size: 19),
+                                SizedBox(width: 8),
+                                Text('Edit Recipe'),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.delete_outline,
+                                  size: 19,
+                                  color: Colors.red,
+                                ),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Delete Recipe',
+                                  style: TextStyle(color: Colors.red),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    recipe.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.deepForest,
+                    ),
+                  ),
+
+                  const SizedBox(height: 6),
+
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.restaurant_menu,
+                        size: 13,
+                        color: AppTheme.botanicalGreen,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          '${recipe.category} • $ingredientCount ingredients',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -237,6 +433,7 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.warmCream,
+
       appBar: AppBar(
         backgroundColor: AppTheme.deepForest,
         foregroundColor: Colors.white,
@@ -255,6 +452,7 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
           ),
         ),
       ),
+
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: firestoreService.getRecords(collectionName),
         builder: (context, snapshot) {
@@ -269,21 +467,31 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
 
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
           }
 
           final documents = snapshot.data?.docs ?? [];
+
           final allRecipes = documents.map((document) {
-            return Recipe.fromMap(document.id, document.data());
+            return Recipe.fromMap(
+              document.id,
+              document.data(),
+            );
           }).toList();
 
-          final searchText = searchController.text.toLowerCase().trim();
+          final searchText =
+          searchController.text.toLowerCase().trim();
+
           final filteredRecipes = allRecipes.where((recipe) {
             final matchesCategory = selectedCategory == 'All' ||
                 recipe.category.toLowerCase().trim() ==
                     selectedCategory.toLowerCase();
+
             final matchesSearch =
             recipe.name.toLowerCase().contains(searchText);
+
             return matchesCategory && matchesSearch;
           }).toList();
 
@@ -295,6 +503,7 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Page heading.
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -331,15 +540,18 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
                           ),
                         ],
                       ),
+
                       const SizedBox(height: 18),
 
-                      // Search box and clear-filter button.
+                      // Search field and clear button.
                       Row(
                         children: [
                           Expanded(
                             child: TextField(
                               controller: searchController,
-                              onChanged: (value) => setState(() {}),
+                              onChanged: (value) {
+                                setState(() {});
+                              },
                               decoration: InputDecoration(
                                 hintText: 'Search recipes...',
                                 hintStyle: const TextStyle(
@@ -355,7 +567,8 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
                                 fillColor: Colors.white.withValues(
                                   alpha: 0.85,
                                 ),
-                                contentPadding: const EdgeInsets.symmetric(
+                                contentPadding:
+                                const EdgeInsets.symmetric(
                                   vertical: 11,
                                 ),
                                 border: OutlineInputBorder(
@@ -383,7 +596,9 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
                               ),
                             ),
                           ),
+
                           const SizedBox(width: 10),
+
                           Container(
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.85),
@@ -410,15 +625,22 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
                           ),
                         ],
                       ),
+
                       const SizedBox(height: 14),
 
                       // Category filters.
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
-                          children: ['All', 'Breakfast', 'Lunch', 'Dinner']
-                              .map((category) {
-                            final isSelected = selectedCategory == category;
+                          children: [
+                            'All',
+                            'Breakfast',
+                            'Lunch',
+                            'Dinner',
+                          ].map((category) {
+                            final isSelected =
+                                selectedCategory == category;
+
                             return Padding(
                               padding: const EdgeInsets.only(right: 8),
                               child: ChoiceChip(
@@ -452,6 +674,7 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
                           }).toList(),
                         ),
                       ),
+
                       const SizedBox(height: 16),
 
                       // Recipe cards.
@@ -488,7 +711,9 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
                               const Text(
                                 'Add a recipe or try another search.',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(color: Colors.black54),
+                                style: TextStyle(
+                                  color: Colors.black54,
+                                ),
                               ),
                             ],
                           ),
@@ -507,160 +732,8 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
                           ),
                           itemBuilder: (context, index) {
                             final recipe = filteredRecipes[index];
-                            final isFavourite =
-                            favouriteRecipeIds.contains(recipe.id);
-                            final ingredientCount =
-                            getIngredientCount(recipe.ingredients);
 
-                            return InkWell(
-                              borderRadius: BorderRadius.circular(18),
-                              onTap: () => viewRecipe(recipe),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFFFBF2),
-                                  borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(
-                                    color: AppTheme.naturalBeige.withValues(
-                                      alpha: 0.55,
-                                    ),
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.045,
-                                      ),
-                                      blurRadius: 6,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ],
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: Stack(
-                                        children: [
-                                          Positioned.fill(
-                                            child: ClipRRect(
-                                              borderRadius:
-                                              const BorderRadius.vertical(
-                                                top: Radius.circular(17),
-                                              ),
-                                              child: Image.asset(
-                                                getRecipeImage(recipe.name),
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (
-                                                    context,
-                                                    error,
-                                                    stackTrace,
-                                                    ) {
-                                                  return Container(
-                                                    color: AppTheme.softSage,
-                                                    child: const Center(
-                                                      child: Icon(
-                                                        Icons.restaurant,
-                                                        size: 45,
-                                                        color: AppTheme
-                                                            .botanicalGreen,
-                                                      ),
-                                                    ),
-                                                  );
-                                                },
-                                              ),
-                                            ),
-                                          ),
-                                          Positioned(
-                                            top: 7,
-                                            right: 7,
-                                            child: Material(
-                                              color: Colors.white,
-                                              shape: const CircleBorder(),
-                                              child: InkWell(
-                                                customBorder:
-                                                const CircleBorder(),
-                                                onTap: () {
-                                                  setState(() {
-                                                    if (isFavourite) {
-                                                      favouriteRecipeIds
-                                                          .remove(recipe.id);
-                                                    } else if (recipe.id !=
-                                                        null) {
-                                                      favouriteRecipeIds.add(
-                                                        recipe.id!,
-                                                      );
-                                                    }
-                                                  });
-                                                },
-                                                child: Padding(
-                                                  padding:
-                                                  const EdgeInsets.all(6),
-                                                  child: Icon(
-                                                    isFavourite
-                                                        ? Icons.favorite
-                                                        : Icons.favorite_border,
-                                                    size: 19,
-                                                    color: isFavourite
-                                                        ? Colors.red
-                                                        : AppTheme.deepForest,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        10,
-                                        8,
-                                        10,
-                                        9,
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            recipe.name,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.bold,
-                                              color: AppTheme.deepForest,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 6),
-                                          Row(
-                                            children: [
-                                              const Icon(
-                                                Icons.restaurant_menu,
-                                                size: 13,
-                                                color: AppTheme.botanicalGreen,
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Expanded(
-                                                child: Text(
-                                                  '${recipe.category} • $ingredientCount ingredients',
-                                                  maxLines: 1,
-                                                  overflow:
-                                                  TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    fontSize: 10,
-                                                    color: Colors.black54,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
+                            return buildRecipeCard(recipe);
                           },
                         ),
                     ],
@@ -671,208 +744,22 @@ class _RecipeLibraryScreenState extends State<RecipeLibraryScreen> {
           );
         },
       ),
+
+      // Add Recipe button.
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showRecipeDialog(),
+        onPressed: () {
+          showRecipeDialog();
+        },
         backgroundColor: AppTheme.deepForest,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text(
           'Add Recipe',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
-    );
-  }
-}
-
-// Separate Add/Edit Recipe dialog.
-class RecipeDialog extends StatefulWidget {
-  final Recipe? initialRecipe;
-
-  const RecipeDialog({
-    super.key,
-    this.initialRecipe,
-  });
-
-  @override
-  State<RecipeDialog> createState() => _RecipeDialogState();
-}
-
-class _RecipeDialogState extends State<RecipeDialog> {
-  final formKey = GlobalKey<FormState>();
-
-  late TextEditingController nameController;
-  late TextEditingController categoryController;
-  late TextEditingController ingredientsController;
-  late TextEditingController instructionsController;
-
-  @override
-  void initState() {
-    super.initState();
-
-    nameController = TextEditingController(
-      text: widget.initialRecipe?.name ?? '',
-    );
-
-    categoryController = TextEditingController(
-      text: widget.initialRecipe?.category ?? '',
-    );
-
-    ingredientsController = TextEditingController(
-      text: widget.initialRecipe?.ingredients ?? '',
-    );
-
-    instructionsController = TextEditingController(
-      text: widget.initialRecipe?.instructions ?? '',
-    );
-  }
-
-  @override
-  void dispose() {
-    nameController.dispose();
-    categoryController.dispose();
-    ingredientsController.dispose();
-    instructionsController.dispose();
-
-    super.dispose();
-  }
-
-  // Validates and saves the recipe.
-  void saveRecipe() {
-    if (formKey.currentState!.validate()) {
-      final recipe = Recipe(
-        name: nameController.text.trim(),
-        category: categoryController.text.trim(),
-        ingredients: ingredientsController.text.trim(),
-        instructions: instructionsController.text.trim(),
-      );
-
-      Navigator.pop(context, recipe);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isEditing = widget.initialRecipe != null;
-
-    return AlertDialog(
-      backgroundColor: AppTheme.warmCream,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
-
-      title: Text(
-        isEditing ? 'Edit Recipe' : 'Add New Recipe',
-        style: const TextStyle(
-          color: AppTheme.deepForest,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-
-      content: SingleChildScrollView(
-        child: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Recipe Name',
-                  hintText: 'Example: Vegetable Rice',
-                  prefixIcon: Icon(Icons.restaurant),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please enter a recipe name.';
-                  }
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 15),
-
-              TextFormField(
-                controller: categoryController,
-                decoration: const InputDecoration(
-                  labelText: 'Category',
-                  hintText: 'Breakfast, Lunch or Dinner',
-                  prefixIcon: Icon(Icons.category_outlined),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please enter a category.';
-                  }
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 15),
-
-              TextFormField(
-                controller: ingredientsController,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Ingredients',
-                  hintText: 'Enter ingredients',
-                  alignLabelWithHint: true,
-                  prefixIcon: Icon(Icons.shopping_basket_outlined),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please enter the ingredients.';
-                  }
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 15),
-
-              TextFormField(
-                controller: instructionsController,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'Instructions',
-                  hintText: 'Enter cooking instructions',
-                  alignLabelWithHint: true,
-                  prefixIcon: Icon(Icons.menu_book),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please enter the instructions.';
-                  }
-                  return null;
-                },
-              ),
-            ],
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
           ),
         ),
       ),
-
-      actions: [
-        TextButton(
-          onPressed: () {
-            Navigator.pop(context);
-          },
-          child: const Text(
-            'Cancel',
-            style: TextStyle(
-              color: AppTheme.deepForest,
-            ),
-          ),
-        ),
-
-        ElevatedButton(
-          onPressed: saveRecipe,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppTheme.deepForest,
-            foregroundColor: Colors.white,
-          ),
-          child: Text(
-            isEditing ? 'Save Changes' : 'Add Recipe',
-          ),
-        ),
-      ],
     );
   }
 }
