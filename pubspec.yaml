@@ -40,8 +40,10 @@ dev_dependencies:
 
   flutter_lints: ^6.0.0
 
-flutter:
+  # Launcher Icon Generator
+  flutter_launcher_icons: ^0.14.4
 
+flutter:
   # Enable Material icons.
   uses-material-design: true
 
@@ -54,3 +56,12 @@ flutter:
     - assets/images/ingredients/fruits/
     - assets/images/ingredients/vegetables/
     - assets/images/ingredients/pantry/
+    - assets/images/shopping/
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/nutrinest_app_icon.png"
+  adaptive_icon_background: "#F5F0E5"
+  adaptive_icon_foreground: "assets/images/nutrinest_app_icon_foreground.png"
+  min_sdk_android: 21

@@ -45,7 +45,6 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      // Sign in using Firebase Authentication.
       await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: emailController.text.trim(),
         password: passwordController.text,
@@ -53,7 +52,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (!mounted) return;
 
-      // Navigate to the Dashboard after successful login.
+      // Navigate to the home screen after successful login.
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -104,7 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  // Firebase password reset.
+  // Send a password reset email using Firebase.
   Future<void> resetPassword() async {
     final email = emailController.text.trim();
 
@@ -163,17 +162,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  // Social sign-in is not connected yet.
-  void socialSignIn(String provider) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '$provider sign-in is not connected yet.',
-        ),
-      ),
-    );
-  }
-
   // Common design for email and password fields.
   InputDecoration inputDecoration({
     required String hint,
@@ -184,18 +172,19 @@ class _LoginScreenState extends State<LoginScreen> {
       hintText: hint,
       hintStyle: const TextStyle(
         color: Colors.black54,
-        fontSize: 15,
+        fontSize: 17,
       ),
       prefixIcon: Icon(
         icon,
         color: AppTheme.deepForest,
+        size: 23,
       ),
       suffixIcon: suffix,
       filled: true,
       fillColor: Colors.white.withValues(alpha: 0.90),
       contentPadding: const EdgeInsets.symmetric(
-        vertical: 18,
-        horizontal: 15,
+        vertical: 20,
+        horizontal: 16,
       ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(30),
@@ -231,7 +220,6 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       backgroundColor: AppTheme.warmCream,
 
-      // Background and login content.
       body: Stack(
         children: [
           // Full-screen botanical background.
@@ -243,20 +231,20 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
 
-          // Login content.
+          // Login screen content.
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
                 return SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(
                     25,
+                    18,
                     25,
-                    25,
-                    100,
+                    15,
                   ),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight - 16,
+                      minHeight: constraints.maxHeight - 33,
                     ),
                     child: Form(
                       key: formKey,
@@ -264,9 +252,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+
                           // Main login content.
                           Column(
                             children: [
+
                               // NutriNest logo.
                               Image.asset(
                                 'assets/images/NutriNest Healthy Living Logo.png',
@@ -282,20 +272,20 @@ class _LoginScreenState extends State<LoginScreen> {
                                 'Welcome Back!',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 28,
+                                  fontSize: 30,
                                   fontWeight: FontWeight.bold,
                                   color: AppTheme.deepForest,
                                 ),
                               ),
 
-                              const SizedBox(height: 5),
+                              const SizedBox(height: 7),
 
                               // Login subtitle.
                               const Text(
                                 'Log in to continue to NutriNest',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 16,
+                                  fontSize: 18,
                                   color: AppTheme.deepForest,
                                 ),
                               ),
@@ -310,12 +300,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                 fit: BoxFit.contain,
                               ),
 
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 10),
 
                               // Email field.
                               TextFormField(
                                 controller: emailController,
                                 keyboardType: TextInputType.emailAddress,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  color: AppTheme.deepForest,
+                                ),
                                 decoration: inputDecoration(
                                   hint: 'Email',
                                   icon: Icons.email_outlined,
@@ -342,6 +336,10 @@ class _LoginScreenState extends State<LoginScreen> {
                               TextFormField(
                                 controller: passwordController,
                                 obscureText: obscurePassword,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  color: AppTheme.deepForest,
+                                ),
                                 decoration: inputDecoration(
                                   hint: 'Password',
                                   icon: Icons.lock_outline,
@@ -357,6 +355,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           ? Icons.visibility_off_outlined
                                           : Icons.visibility_outlined,
                                       color: AppTheme.deepForest,
+                                      size: 23,
                                     ),
                                   ),
                                 ),
@@ -379,7 +378,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   child: const Text(
                                     'Forgot Password?',
                                     style: TextStyle(
-                                      fontSize: 15,
+                                      fontSize: 16,
                                       fontWeight: FontWeight.bold,
                                       color: AppTheme.deepForest,
                                     ),
@@ -423,13 +422,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                       Text(
                                         'Log In',
                                         style: TextStyle(
-                                          fontSize: 19,
+                                          fontSize: 20,
                                           fontWeight: FontWeight.bold,
                                         ),
                                       ),
                                       SizedBox(width: 12),
                                       Icon(
                                         Icons.arrow_forward_rounded,
+                                        size: 22,
                                       ),
                                     ],
                                   ),
@@ -438,147 +438,48 @@ class _LoginScreenState extends State<LoginScreen> {
                             ],
                           ),
 
-                          // Social login and registration area.
-                          Column(
-                            children: [
-                              const SizedBox(height: 20),
-
-                              // Social login divider.
-                              const Row(
-                                children: [
-                                  Expanded(
-                                    child: Divider(
-                                      color: AppTheme.naturalBeige,
-                                      thickness: 1.2,
+                          // Registration link without a box.
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              top: 20,
+                              bottom: 8,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Flexible(
+                                  child: Text(
+                                    "Don't have an account?",
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.deepForest,
                                     ),
                                   ),
-                                  Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                    ),
-                                    child: Text(
-                                      'Or log in with',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        color: AppTheme.deepForest,
+                                ),
+
+                                TextButton(
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                        const RegisterScreen(),
                                       ),
+                                    );
+                                  },
+                                  child: const Text(
+                                    'Register',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppTheme.botanicalGreen,
                                     ),
                                   ),
-                                  Expanded(
-                                    child: Divider(
-                                      color: AppTheme.naturalBeige,
-                                      thickness: 1.2,
-                                    ),
-                                  ),
-                                ],
-                              ),
-
-                              const SizedBox(height: 12),
-
-                              // Google and Facebook buttons.
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  OutlinedButton(
-                                    onPressed: () =>
-                                        socialSignIn('Google'),
-                                    style: OutlinedButton.styleFrom(
-                                      backgroundColor:
-                                      Colors.white.withValues(
-                                        alpha: 0.90,
-                                      ),
-                                      side: const BorderSide(
-                                        color: AppTheme.naturalBeige,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          25,
-                                        ),
-                                      ),
-                                      minimumSize: const Size(115, 52),
-                                    ),
-                                    child: const Text(
-                                      'G',
-                                      style: TextStyle(
-                                        fontSize: 27,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFF4285F4),
-                                      ),
-                                    ),
-                                  ),
-
-                                  const SizedBox(width: 18),
-
-                                  OutlinedButton(
-                                    onPressed: () =>
-                                        socialSignIn('Facebook'),
-                                    style: OutlinedButton.styleFrom(
-                                      backgroundColor:
-                                      Colors.white.withValues(
-                                        alpha: 0.90,
-                                      ),
-                                      side: const BorderSide(
-                                        color: AppTheme.naturalBeige,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          25,
-                                        ),
-                                      ),
-                                      minimumSize: const Size(115, 52),
-                                    ),
-                                    child: const Text(
-                                      'f',
-                                      style: TextStyle(
-                                        fontSize: 30,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFF1877F2),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-
-                              const SizedBox(height: 14),
-
-                              // Registration link.
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Flexible(
-                                    child: Text(
-                                      "Don't have an account?",
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppTheme.deepForest,
-                                      ),
-                                    ),
-                                  ),
-                                  TextButton(
-                                    onPressed: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                          const RegisterScreen(),
-                                        ),
-                                      );
-                                    },
-                                    child: const Text(
-                                      'Register',
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppTheme.botanicalGreen,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-
-                              const SizedBox(height: 12),
-                            ],
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
